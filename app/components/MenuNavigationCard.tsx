@@ -1,6 +1,6 @@
 import Image from "next/image";
 import React from "react";
-import Link from "next/link";
+import TransitionLink from "@/components/transition/TransitionLink";
 
 export interface CardProps {
     id: number;
@@ -15,10 +15,11 @@ export interface CardProps {
 
 const MenuNavigationCard = ({ title, subtitle, caption, bgColor, hoverDivColor, iconPath,href }: CardProps) => {
     return(
-        <Link
+        <TransitionLink
          href={href}
+         data-animate="home-card"
          style={{backgroundColor: bgColor}}
-         className="group flex flex-col w-full h-[27vh] rounded-[15px] justify-evenly p-3 z-0 relative overflow-hidden">
+         className="group flex flex-col w-full h-[27vh] rounded-[15px] justify-evenly p-3 z-0 relative overflow-hidden max-md:h-auto max-md:min-h-[145px] max-md:gap-2.5">
             {/* animasi garis miring di pojok kiri atas ketika di hover*/}
             <div
             style={{backgroundColor: hoverDivColor}}
@@ -31,6 +32,7 @@ const MenuNavigationCard = ({ title, subtitle, caption, bgColor, hoverDivColor, 
                  alt="icon"
                  width={120}
                  height={100}
+                 className="max-md:w-16 max-md:h-auto"
                 />
                 <div>
                     <h1 className="text-2xl lg:text-4xl font-bold">{title}</h1>
@@ -38,10 +40,10 @@ const MenuNavigationCard = ({ title, subtitle, caption, bgColor, hoverDivColor, 
                 </div>
             </div>
 
-            <div className="w-full h-[6vh] rounded-md bg-[#526185] flex items-center justify-center">
+            <div className="w-full h-[6vh] rounded-md bg-[#526185] flex items-center justify-center max-md:h-9">
                 <p className="text-[${bgColor}] font-semibold">{caption}</p>
             </div>
-        </Link>
+        </TransitionLink>
     )
 }
 

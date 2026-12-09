@@ -1,320 +1,755 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import gsap from "gsap";
+import TransitionLink from "@/components/transition/TransitionLink";
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Cpu,
+  Crown,
+  Download,
+  FileArchive,
+  Globe,
+  HardDrive,
+  Info,
+  KeyRound,
+  Search,
+  Send,
+  Sparkles,
+  Terminal,
+  Wrench,
+  X,
+} from "lucide-react";
+import {
+  CHALLENGES,
+  Challenge,
+  ChallengeCategory,
+  DIFFICULTY_META,
+} from "@/src/data/mockData";
+import SekaiBackground from "../components/sekai/SekaiBackground";
 import BurgerNavigation from "../components/BurgerNavigation";
 import Phone from "../components/phone";
-import AiChat from "../components/AiChat";
+import MiraiAIWidget from "../components/sekai/MiraiAIWidget";
 
-const challenges = [
-  {
-    id: 1,
-    title: "Judul Challenge",
-    category: "Cryptography",
-    tag: "CRYPTO",
-    difficulty: "EASY",
-    points: 50,
-    description:
-      "I rolled my own stego and made sure to make it wayyyyy too hard for someone to guess how it works...\n\ner, i mean claude did. i totally read the code tho.",
-    attachment: "file_soal.tar.gz",
-    size: "840 KB",
-  },
-  {
-    id: 2,
-    title: "Hidden in Plain Sight",
-    category: "Forensics",
-    tag: "FORENSICS",
-    difficulty: "MEDIUM",
-    points: 100,
-    description:
-      "Something is hiding in this file. Take a closer look and find the flag.",
-    attachment: "mystery_file.zip",
-    size: "1.2 MB",
-  },
-  {
-    id: 3,
-    title: "Pixel Perfect",
-    category: "Steganography",
-    tag: "STEGO",
-    difficulty: "EASY",
-    points: 50,
-    description:
-      "The image looks ordinary, but there is more to it than meets the eye.",
-    attachment: "pixel-perfect.png",
-    size: "560 KB",
-  },
-  {
-    id: 4,
-    title: "Unexpected Behavior",
-    category: "Web",
-    tag: "WEB",
-    difficulty: "HARD",
-    points: 250,
-    description:
-      "Explore the application carefully and uncover the unexpected behavior.",
-    attachment: "challenge_files.zip",
-    size: "2.4 MB",
-  },
-  {
-    id: 5,
-    title: "Bits and Pieces",
-    category: "Reverse Engineering",
-    tag: "REV",
-    difficulty: "MEDIUM",
-    points: 100,
-    description:
-      "Analyze the provided file and piece together what it is trying to tell you.",
-    attachment: "bits-and-pieces",
-    size: "320 KB",
-  },
+const CATEGORIES: {
+  id: ChallengeCategory;
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: "All", label: "All" },
+  { id: "Web", label: "Web", icon: Globe },
+  { id: "Crypto", label: "Crypto", icon: KeyRound },
+  { id: "Pwn", label: "Pwn", icon: Terminal },
+  { id: "Rev", label: "Rev", icon: Cpu },
+  { id: "Forensics", label: "Forensics", icon: HardDrive },
+  { id: "Misc", label: "Misc", icon: Wrench },
 ];
 
-const categories = [
-  { label: "All", icon: "▲" },
-  { label: "Web", icon: "⌘" },
-  { label: "Cryptography", icon: "☷" },
-  { label: "Forensics", icon: "♛" },
-  { label: "Steganography", icon: "✿" },
-  { label: "Reverse Engineering", icon: "♫" },
+const RANK_CROWN_COLORS: Record<number, string> = {
+  1: "#F59E0B",
+  2: "#94A3B8",
+  3: "#D97706",
+};
+
+const TAG_BADGE_COLORS = [
+  "bg-[#0F766E]/90 text-[#CCFBF1] border-[#14B8A6]/60",
+  "bg-[#BE123C]/90 text-[#FFE4E6] border-[#FB7185]/60",
+  "bg-[#1D4ED8]/90 text-[#DBEAFE] border-[#60A5FA]/60",
 ];
 
 export default function ChallengesPage() {
   const [query, setQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState("All");
-  const [selectedId, setSelectedId] = useState(challenges[0].id);
-  const [answer, setAnswer] = useState("");
-  const [submissionMessage, setSubmissionMessage] = useState("");
-
-  const visibleChallenges = useMemo(
-    () =>
-      challenges.filter((challenge) => {
-        const matchesQuery = challenge.title
-          .toLowerCase()
-          .includes(query.trim().toLowerCase());
-        const matchesCategory =
-          activeCategory === "All" || challenge.category === activeCategory;
-        return matchesQuery && matchesCategory;
-      }),
-    [activeCategory, query],
+  const [activeCategory, setActiveCategory] = useState<ChallengeCategory>("All");
+  const [selectedId, setSelectedId] = useState<string>(CHALLENGES[0].id);
+  const [activeTab, setActiveTab] = useState<"details" | "solves">("details");
+  const [flagInput, setFlagInput] = useState("");
+  const [solvedIds, setSolvedIds] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const c of CHALLENGES) {
+      if (c.initialSolved) initial[c.id] = true;
+    }
+    return initial;
+  });
+  const [flagFeedback, setFlagFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [copiedConnection, setCopiedConnection] = useState(false);
+  const [downloadToast, setDownloadToast] = useState<string | null>(null);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [aiSignal, setAiSignal] = useState(0);
+  const [aiPendingPrompt, setAiPendingPrompt] = useState<string | undefined>(
+    undefined
   );
 
-  const selectedChallenge =
-    challenges.find((challenge) => challenge.id === selectedId) ??
-    challenges[0];
+  const pageRef = useRef<HTMLDivElement>(null);
+  const tabContentRef = useRef<HTMLDivElement>(null);
+  const flagFormRef = useRef<HTMLFormElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
 
-  return (
-    <main className="relative flex h-screen min-h-155 w-full flex-col overflow-y-auto text-white lg:flex-row lg:overflow-hidden">
-      <Link
-        href="/"
-        aria-label="Back to home"
-        className="fixed left-4 top-4 z-30 flex size-14 items-center justify-center rounded-full bg-white shadow-lg transition-transform hover:scale-105 sm:left-6 sm:top-5"
-      >
-        <Image
-          src="/icons/backward-icon.svg"
-          alt=""
-          width={30}
-          height={30}
-        />
-      </Link>
+  const visibleChallenges = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return CHALLENGES.filter((c) => {
+      const matchesCat =
+        activeCategory === "All" || c.category === activeCategory;
+      const matchesQuery =
+        !q ||
+        c.title.toLowerCase().includes(q) ||
+        c.author.toLowerCase().includes(q) ||
+        c.tags.some((t) => t.toLowerCase().includes(q));
+      return matchesCat && matchesQuery;
+    });
+  }, [activeCategory, query]);
 
+  const selectedChallenge: Challenge =
+    CHALLENGES.find((c) => c.id === selectedId) ?? CHALLENGES[0];
+  const diffMeta = DIFFICULTY_META[selectedChallenge.difficulty];
+  const isSolved = Boolean(solvedIds[selectedChallenge.id]);
+  const totalSolvedCount = Object.values(solvedIds).filter(Boolean).length;
 
-      <BurgerNavigation />
+  useEffect(() => {
+    if (!tabContentRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        tabContentRef.current,
+        { opacity: 0, y: 8 },
+        { opacity: 1, y: 0, duration: 0.25, ease: "power3.out" }
+      );
+    }, tabContentRef);
+    return () => ctx.revert();
+  }, [activeTab, selectedId]);
 
-      <section className="relative flex min-h-[65vh] flex-none flex-col px-5 pb-4 pt-24 sm:px-8 lg:min-h-0 lg:flex-1 lg:px-10 lg:pb-8 lg:pt-5">
-        <form
-          role="search"
-          onSubmit={(event) => event.preventDefault()}
-          className="mx-auto flex h-11 w-full max-w-[500px] shrink-0 items-center rounded-xl bg-white px-3 text-[#41405f] shadow-md sm:h-12 lg:ml-[72px] lg:mt-0 lg:w-[calc(100%-72px)]"
-        >
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by challenge title"
-            aria-label="Search by challenge title"
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#85859a]"
-          />
-          <Image
-            src="/icons/search-icon.svg"
-            alt=""
-            width={24}
-            height={24}
-          />
-        </form>
+  useEffect(() => {
+    if (!mobileDrawerOpen || !mobileDrawerRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        mobileDrawerRef.current,
+        { y: 36, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.32, ease: "power3.out" }
+      );
+    }, mobileDrawerRef);
+    return () => ctx.revert();
+  }, [mobileDrawerOpen]);
 
-        <div className="mt-5 flex min-h-0 flex-1 gap-3 lg:mt-8 lg:gap-8">
-          <nav
-            aria-label="Challenge categories"
-            className="my-auto flex h-[min(58vh,440px)] w-12 shrink-0 flex-col items-center justify-between rounded-full bg-white/40 py-3 shadow backdrop-blur-md sm:w-14"
-          >
-            {categories.map((category, index) => (
-              <button
-                key={category.label}
-                type="button"
-                aria-label={category.label}
-                aria-pressed={activeCategory === category.label}
-                onClick={() => setActiveCategory(category.label)}
-                className={`flex size-9 items-center justify-center rounded-full text-lg font-bold transition-colors sm:size-10 ${
-                  activeCategory === category.label
-                    ? "bg-white/35 text-white"
-                    : "text-white/80 hover:bg-white/25"
+  const handleSelectChallenge = (id: string) => {
+    setSelectedId(id);
+    setActiveTab("details");
+    setFlagInput("");
+    setFlagFeedback(null);
+    setCopiedConnection(false);
+    setMobileDrawerOpen(true);
+  };
+
+  const handleCopyConnection = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Fallback ignored in mock UI
+    }
+    setCopiedConnection(true);
+    setTimeout(() => setCopiedConnection(false), 1800);
+  };
+
+  const handleDownloadAttachment = (filename: string) => {
+    setDownloadToast(`Downloading ${filename}...`);
+    setTimeout(() => setDownloadToast(null), 2200);
+  };
+
+  const handleFlagSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const submitted = flagInput.trim();
+    if (!submitted) return;
+
+    if (
+      submitted === selectedChallenge.flag ||
+      submitted.toLowerCase() === "mirai{demo}"
+    ) {
+      setSolvedIds((prev) => ({ ...prev, [selectedChallenge.id]: true }));
+      setFlagFeedback({
+        type: "success",
+        text: `Flag accepted! +${selectedChallenge.points} PTS awarded.`,
+      });
+      if (flagFormRef.current) {
+        gsap.fromTo(
+          flagFormRef.current,
+          { scale: 0.98 },
+          { scale: 1, duration: 0.35, ease: "back.out(1.7)" }
+        );
+      }
+    } else {
+      setFlagFeedback({
+        type: "error",
+        text: "Incorrect flag. Check your payload or ask Mirai AI for a hint!",
+      });
+      if (flagFormRef.current) {
+        gsap.fromTo(
+          flagFormRef.current,
+          { x: 0 },
+          {
+            x: 8,
+            duration: 0.06,
+            repeat: 5,
+            yoyo: true,
+            ease: "power2.inOut",
+            onComplete: () => {
+              gsap.set(flagFormRef.current, { x: 0 });
+            },
+          }
+        );
+      }
+    }
+  };
+
+  const handleAskAIHint = () => {
+    setAiPendingPrompt("Beri hint ringan");
+    setAiSignal((prev) => prev + 1);
+  };
+
+  const renderTabletContent = () => (
+    <div className="flex h-full lg:h-[calc(100vh-150px)] flex-col justify-between overflow-hidden text-white">
+      {/* Header */}
+      <header className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="sekai-display truncate text-3xl font-extrabold tracking-tight sm:text-4xl">
+            {selectedChallenge.title}
+          </h1>
+          <p className="mt-1 text-base font-semibold text-white/90 sm:text-lg">
+            {selectedChallenge.category}
+          </p>
+          <p className="text-sm font-medium text-white/80 sm:text-base">
+            Author: <span className="font-bold text-white">{selectedChallenge.author}</span>
+          </p>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {selectedChallenge.tags.map((tag, i) => (
+              <span
+                key={tag}
+                className={`rounded-md border px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider ${
+                  TAG_BADGE_COLORS[i % TAG_BADGE_COLORS.length]
                 }`}
               >
-                {index === 0 ? (
-                  <span className="text-[10px]">{category.label}</span>
-                ) : (
-                  category.icon
-                )}
-              </button>
+                {tag}
+              </span>
             ))}
-          </nav>
-
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {visibleChallenges.length ? (
-              <ul>
-                {visibleChallenges.map((challenge) => (
-                  <li key={challenge.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedId(challenge.id);
-                        setAnswer("");
-                        setSubmissionMessage("");
-                      }}
-                      aria-pressed={selectedChallenge.id === challenge.id}
-                      className={`relative flex min-h-[118px] w-full items-center gap-3 border-t border-white/60 py-4 text-left transition-colors sm:min-h-[132px] ${
-                        selectedChallenge.id === challenge.id
-                          ? "bg-white/10"
-                          : "hover:bg-white/10"
-                      }`}
-                    >
-                      <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#14dc67] text-2xl font-extrabold text-[#41405f] sm:size-16 sm:text-3xl">
-                        {challenge.points}
-                      </span>
-                      <span className="min-w-0 flex-1 self-center">
-                        <span className="block truncate text-base font-bold sm:text-xl">
-                          {challenge.title}
-                        </span>
-                        <span className="block text-sm sm:text-base">
-                          {challenge.category}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className="mt-2 block size-3 rotate-45 rounded-[3px] bg-[#41405f]"
-                        />
-                      </span>
-                      <span className="absolute bottom-3 right-2 rounded border border-[#17df71] bg-[#41405f]/80 px-3 py-0.5 text-[10px] font-bold text-[#17df71]">
-                        {challenge.tag}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="border-t border-white/60 py-8 text-center text-sm text-white/80">
-                No challenges found.
-              </p>
+            {isSolved && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#2ECC71]/50 bg-[#2ECC71]/25 px-2.5 py-0.5 text-xs font-extrabold uppercase text-[#86EFAC]">
+                <Check className="size-3.5" /> Solved
+              </span>
             )}
+            <button
+              type="button"
+              onClick={handleAskAIHint}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[#47C4EE]/50 bg-[#47C4EE]/20 px-3 py-1 text-xs font-extrabold text-[#BAE6FD] transition hover:scale-[1.03] hover:bg-[#47C4EE]/30 active:scale-95"
+            >
+              <Sparkles className="size-3.5 text-[#47C4EE]" />
+              Ask Mirai AI
+            </button>
           </div>
         </div>
-      </section>
 
-      <section className="flex min-h-[90vh] flex-1 px-2 pb-0 pt-8 lg:min-h-0 lg:w-[55%] lg:flex-none lg:pt-8">
-        <div className="h-full w-full rotate-[1deg]">
-          <Phone>
-            <article className="flex min-h-full flex-col px-2 pb-12 pt-5 text-white sm:px-5 sm:pt-8">
-              <header className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">
-                    {selectedChallenge.title}
-                  </h1>
-                  <p className="mt-1 text-base font-semibold sm:text-xl">
-                    {selectedChallenge.category}
-                  </p>
-                  <span className="mt-4 inline-flex rounded border border-[#16dc6b] px-4 py-0.5 text-[10px] font-bold text-[#16dc6b]">
-                    {selectedChallenge.tag}
-                  </span>
-                </div>
-                <div className="flex shrink-0 flex-col items-center pt-2">
-                  <span className="flex size-[68px] items-center justify-center rounded-full border-[5px] border-[#78f6a8] bg-[#14dc67] text-2xl font-extrabold text-[#41405f] sm:size-[76px]">
-                    {selectedChallenge.points}
-                  </span>
-                  <span className="mt-1 font-extrabold text-[#14dc67]">
-                    {selectedChallenge.difficulty}
-                  </span>
-                </div>
-              </header>
+        {/* Circular Points + Difficulty */}
+        <div className="flex shrink-0 flex-col items-center">
+          <div
+            style={{
+              backgroundColor: diffMeta.color,
+              borderColor: diffMeta.ring,
+            }}
+            className="flex size-[76px] items-center justify-center rounded-full border-4 text-3xl font-black tabular-nums text-[#262940] shadow-md"
+          >
+            {selectedChallenge.points}
+          </div>
+          <span
+            style={{ color: diffMeta.ring }}
+            className="mt-1.5 text-sm font-extrabold uppercase tracking-widest sm:text-base"
+          >
+            {diffMeta.label}
+          </span>
+        </div>
+      </header>
 
-              <section className="mt-5 rounded-2xl border border-white/20 p-3 sm:p-4">
-                <h2 className="mb-2 text-sm font-bold">Description</h2>
-                <p className="whitespace-pre-line text-xs leading-relaxed text-white/90 sm:text-sm">
-                  {selectedChallenge.description}
+      {/* Tabs attached directly to outlined box */}
+      <div className="mt-4 flex items-end gap-1.5">
+        {(
+          [
+            { id: "details", label: "Details" },
+            { id: "solves", label: `Solves (${selectedChallenge.solvesCount})` },
+          ] as const
+        ).map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`rounded-t-lg px-4 py-2 text-sm font-bold transition ${
+                active
+                  ? "bg-white/25 text-white"
+                  : "text-white/70 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Scrollable Tab Content */}
+      <div
+        ref={tabContentRef}
+        className="sekai-scrollbar flex-1 space-y-3.5 overflow-y-auto pr-1"
+      >
+        {activeTab === "details" ? (
+          <>
+            {/* Description + Note + Connection */}
+            <section className="rounded-b-xl rounded-tr-xl border border-white/25 bg-[#5E6186]/40 p-4 sm:p-5">
+              <h2 className="mb-2 text-sm font-bold text-white/95">
+                Description
+              </h2>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-white/90 sm:text-[15px]">
+                {selectedChallenge.description}
+              </p>
+
+              {/* Subtle Info Note callout */}
+              <div className="mt-3.5 rounded-lg border-l-4 border-[#38BDF8] bg-[#484B70]/70 px-3.5 py-2.5 text-sm text-white/85">
+                <div className="mb-0.5 flex items-center gap-1.5 font-bold text-[#7DD3FC]">
+                  <Info className="size-4" />
+                  Note
+                </div>
+                <p>
+                  Submit flags in <code className="font-mono text-[#BAE6FD]">mirai&#123;...&#125;</code> format. Need a nudge? Click Ask Mirai AI above.
                 </p>
-              </section>
+              </div>
 
-              <section className="mt-3 w-full max-w-[390px] rounded-2xl border border-white/20 p-3 sm:p-4">
-                <h2 className="mb-3 text-sm font-bold">Attachments</h2>
-                <div className="flex items-center gap-3 rounded-lg bg-white/15 p-3">
-                  <Image
-                    src="/icons/file-icon.png"
-                    alt=""
-                    width={28}
-                    height={28}
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">
-                      {selectedChallenge.attachment}
-                    </span>
-                    <span className="block text-xs text-white/80">
-                      {selectedChallenge.size}
-                    </span>
+              {/* Connection */}
+              {selectedChallenge.connection && (
+                <div className="mt-3.5 rounded-lg border border-white/20 bg-[#52557A]/60 p-3">
+                  <p className="mb-1 text-xs font-semibold text-white/75">
+                    Connection
+                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <code className="truncate font-mono text-sm text-[#7DD3FC] underline underline-offset-2">
+                      {selectedChallenge.connection}
+                    </code>
+                    <button
+                      type="button"
+                      aria-label="Copy connection"
+                      onClick={() =>
+                        handleCopyConnection(selectedChallenge.connection!)
+                      }
+                      className="inline-flex shrink-0 items-center gap-1 rounded bg-white/10 px-2.5 py-1 text-xs font-bold text-white transition hover:bg-white/20"
+                    >
+                      {copiedConnection ? (
+                        <>
+                          <Check className="size-3.5 text-[#2ECC71]" />
+                          Copied
+                        </>
+                      ) : (
+                        <Copy className="size-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Attachments */}
+            {selectedChallenge.attachments.length > 0 && (
+              <section className="rounded-xl border border-white/25 bg-[#5E6186]/40 p-4 sm:p-5">
+                <div className="mb-2.5 flex items-center justify-between text-sm">
+                  <h2 className="font-bold text-white/95">Attachments</h2>
+                  <span className="text-xs text-white/75">
+                    {downloadToast ||
+                      `${selectedChallenge.attachments.length} file(s)`}
                   </span>
                 </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {selectedChallenge.attachments.map((att) => (
+                    <button
+                      key={att.name}
+                      type="button"
+                      onClick={() => handleDownloadAttachment(att.name)}
+                      className="flex items-center justify-between gap-2.5 rounded-lg border border-white/15 bg-[#4D5073]/80 px-3.5 py-2.5 text-left transition hover:bg-[#4D5073] active:scale-[0.98]"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <FileArchive className="size-5 shrink-0 text-white/85" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-white">
+                            {att.name}
+                          </p>
+                          <p className="text-xs text-white/70">{att.size}</p>
+                        </div>
+                      </div>
+                      <Download className="size-4 shrink-0 text-white/75" />
+                    </button>
+                  ))}
+                </div>
               </section>
+            )}
 
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  setSubmissionMessage(
-                    "Challenge submissions are not connected yet.",
-                  );
-                }}
-                className="mt-8 flex items-center gap-3"
-              >
-                <label className="flex min-w-0 flex-1 items-center rounded-lg bg-white px-4 py-3 text-[#41405f] shadow-sm">
-                  <input
-                    type="text"
-                    required
-                    value={answer}
-                    onChange={(event) => setAnswer(event.target.value)}
-                    placeholder="SUBMIT YOUR ANSWER HERE !"
-                    aria-label="Submit your answer"
-                    className="min-w-0 flex-1 bg-transparent text-xs font-bold outline-none placeholder:text-[#737373] sm:text-sm"
-                  />
-                  <span aria-hidden="true" className="ml-2 text-lg">
-                    ✎
-                  </span>
-                </label>
+            {/* Flag Submission */}
+            <form
+              ref={flagFormRef}
+              onSubmit={handleFlagSubmit}
+              className="rounded-xl border border-white/25 bg-[#5E6186]/40 p-3.5"
+            >
+              <div className="flex items-center gap-2.5">
+                <input
+                  type="text"
+                  value={flagInput}
+                  onChange={(e) => setFlagInput(e.target.value)}
+                  placeholder="mirai{your_flag_here}"
+                  aria-label="Submit flag"
+                  className="min-w-0 flex-1 rounded-lg bg-white px-3.5 py-2.5 font-mono text-sm font-bold text-[#2E3148] outline-none ring-2 ring-transparent focus:ring-[#47C4EE]"
+                />
                 <button
                   type="submit"
-                  aria-label="Submit answer"
-                  className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-white text-3xl font-bold text-[#16dc6b] shadow-sm transition-transform hover:scale-105"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#47C4EE] px-5 py-2.5 text-sm font-black uppercase tracking-wider text-[#1B2138] shadow transition hover:scale-[1.03] hover:bg-[#38BDF8] active:scale-95"
                 >
-                  ➤
+                  <Send className="size-4" />
+                  Submit
                 </button>
-              </form>
-              {submissionMessage && (
-                <p aria-live="polite" className="mt-2 text-xs text-white/80">
-                  {submissionMessage}
+              </div>
+              {flagFeedback && (
+                <p
+                  aria-live="polite"
+                  className={`mt-2 text-sm font-bold ${
+                    flagFeedback.type === "success"
+                      ? "text-[#86EFAC]"
+                      : "text-[#FDA4AF]"
+                  }`}
+                >
+                  {flagFeedback.text}
                 </p>
               )}
-            </article>
-          </Phone>
-        </div>
+            </form>
+          </>
+        ) : (
+          <section className="space-y-2.5 rounded-b-xl rounded-tr-xl border border-white/25 bg-[#5E6186]/40 p-4">
+            {selectedChallenge.solvers.map((solver) => {
+              const crownColor = RANK_CROWN_COLORS[solver.rank];
+              return (
+                <div
+                  key={solver.rank}
+                  className="flex items-center justify-between rounded-lg bg-[#4D5073]/80 px-4 py-3"
+                >
+                  <div className="flex items-center gap-3">
+                    {crownColor ? (
+                      <Crown
+                        style={{ color: crownColor }}
+                        className="size-5 shrink-0"
+                      />
+                    ) : (
+                      <span className="w-6 text-center text-sm font-black tabular-nums text-white/75">
+                        #{solver.rank}
+                      </span>
+                    )}
+                    <span className="text-sm font-bold text-white sm:text-base">
+                      {solver.username}
+                    </span>
+                  </div>
+                  <span className="font-mono text-sm font-semibold tabular-nums text-[#7DD3FC]">
+                    +{solver.solvedAt}
+                  </span>
+                </div>
+              );
+            })}
+          </section>
+        )}
+      </div>
 
-      </section>
-      <AiChat/>
-    </main>
+      {/* Bottom First-Blood / Solves Ticker */}
+      <div className="mt-3 pt-1">
+        <div className="sekai-scrollbar flex gap-2.5 overflow-x-auto pb-1">
+          {selectedChallenge.solvers.map((solver) => {
+            const crownColor = RANK_CROWN_COLORS[solver.rank];
+            return (
+              <div
+                key={solver.rank}
+                className="flex shrink-0 items-center gap-3 rounded-xl bg-white px-4 py-2.5 text-[#2E3148] shadow-sm"
+              >
+                {crownColor ? (
+                  <Crown
+                    style={{ color: crownColor }}
+                    className="size-6 fill-current"
+                  />
+                ) : (
+                  <span className="text-sm font-black text-[#0F766E]">
+                    {solver.rank}th
+                  </span>
+                )}
+                <div className="leading-tight">
+                  <p className="text-sm font-extrabold">{solver.username}</p>
+                  <p className="font-mono text-xs font-semibold text-[#64748B]">
+                    +{solver.solvedAt}
+                  </p>
+                </div>
+                <span className="flex size-7 items-center justify-center rounded-md bg-[#363A54] text-[10px] font-black text-white">
+                  {solver.username.slice(0, 2).toUpperCase()}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div
+      ref={pageRef}
+      className="sekai-font relative flex min-h-screen w-full flex-col text-white lg:h-screen lg:overflow-hidden"
+    >
+      <SekaiBackground />
+      <BurgerNavigation />
+
+      <div className="flex w-full flex-1 flex-col gap-5 px-5 pb-20 pt-5 lg:min-h-0 lg:flex-row lg:gap-8 lg:px-7 lg:pb-0 lg:pt-6">
+        {/* LEFT COLUMN */}
+        <section className="flex min-h-0 flex-1 flex-col lg:w-[43%] lg:flex-none lg:pb-6">
+          {/* Top Row: Back + Search */}
+          <div className="flex items-center gap-4 pr-24 lg:pr-0">
+            <TransitionLink
+              href="/"
+              aria-label="Back to home"
+              className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-[#3E3D6E] shadow-md transition-transform hover:scale-105 active:scale-95"
+            >
+              <ArrowLeft className="size-6 stroke-[2.5]" />
+            </TransitionLink>
+
+            <form
+              role="search"
+              onSubmit={(e) => e.preventDefault()}
+              className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl bg-white/95 px-4 text-[#2E3148] shadow-md"
+            >
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by challenge title or author..."
+                aria-label="Search challenges"
+                className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none placeholder:text-[#8B90A8] sm:text-base"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                  className="rounded-full p-0.5 text-[#64748B] hover:bg-slate-100"
+                >
+                  <X className="size-4" />
+                </button>
+              ) : (
+                <Search className="size-5 shrink-0 text-[#64748B]" />
+              )}
+            </form>
+          </div>
+
+          {/* Solved Counter */}
+          <div className="mt-2.5 flex justify-end pr-2">
+            <span className="text-sm font-bold text-white/95 drop-shadow-[0_1px_2px_rgba(30,32,60,0.6)]">
+              {totalSolvedCount} / {CHALLENGES.length}
+            </span>
+          </div>
+
+          {/* Vertical Category Pill + Transparent Hairline Challenge List */}
+          <div className="mt-3 flex min-h-0 flex-1 gap-4 sm:gap-5">
+            <nav
+              aria-label="Challenge categories"
+              className="my-auto flex h-fit w-14 shrink-0 flex-col items-center gap-2.5 rounded-full border border-white/35 bg-[#686B92]/60 py-4 shadow-lg backdrop-blur-md"
+            >
+              <span className="text-xs text-white/60">▲</span>
+              {CATEGORIES.map((cat) => {
+                const active = activeCategory === cat.id;
+                const Icon = cat.icon;
+                return (
+                  <div key={cat.id} className="group relative">
+                    <button
+                      type="button"
+                      aria-label={cat.label}
+                      aria-pressed={active}
+                      onClick={() => setActiveCategory(cat.id)}
+                      className={`flex size-10 items-center justify-center rounded-full text-base font-extrabold transition-all hover:scale-105 active:scale-95 ${
+                        active
+                          ? "bg-white/30 text-white shadow-inner"
+                          : "text-white/80 hover:bg-white/15 hover:text-white"
+                      }`}
+                    >
+                      {Icon ? <Icon className="size-5.5" /> : "All"}
+                    </button>
+                    <span className="pointer-events-none absolute left-full top-1/2 z-30 ml-3 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#2E3148] px-3 py-1 text-xs font-bold text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+                      {cat.label}
+                    </span>
+                  </div>
+                );
+              })}
+              <span className="text-xs text-white/60">▼</span>
+            </nav>
+
+            {/* Challenge List */}
+            <div className="sekai-scrollbar min-h-0 flex-1 overflow-y-auto pr-1">
+              {visibleChallenges.length > 0 ? (
+                visibleChallenges.map((challenge) => {
+                  const selected = selectedChallenge.id === challenge.id;
+                  const meta = DIFFICULTY_META[challenge.difficulty];
+                  const rowSolved = Boolean(solvedIds[challenge.id]);
+
+                  return (
+                    <button
+                      key={challenge.id}
+                      type="button"
+                      data-animate="card"
+                      onClick={() => handleSelectChallenge(challenge.id)}
+                      aria-pressed={selected}
+                      className={`challenge-row-item relative flex w-full items-center gap-5 text-left transition-all duration-200 ${
+                        selected
+                          ? "my-2.5 rounded-2xl bg-white/88 px-6 py-6 text-[#2E3148] shadow-[0_12px_32px_rgba(36,38,66,0.2)] backdrop-blur-md"
+                          : "border-b border-white/45 bg-transparent px-4 py-5 text-white hover:bg-white/12"
+                      }`}
+                    >
+                      {/* Points Circle */}
+                      <div
+                        style={{ backgroundColor: meta.color }}
+                        className={`flex shrink-0 flex-col items-center justify-center rounded-full font-black tabular-nums text-[#1E2438] shadow-sm ${
+                          selected ? "size-[68px]" : "size-15"
+                        }`}
+                      >
+                        {selected && (
+                          <span className="text-[11px] font-extrabold leading-none opacity-80">
+                            Points
+                          </span>
+                        )}
+                        <span className="text-2xl leading-tight">
+                          {challenge.points}
+                        </span>
+                      </div>
+
+                      {/* Info */}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`truncate font-extrabold ${
+                              selected
+                                ? "text-2xl leading-tight text-[#2E3148] sm:text-[26px]"
+                                : "text-xl font-bold text-white drop-shadow-[0_1px_2px_rgba(30,32,60,0.55)] sm:text-2xl"
+                            }`}
+                          >
+                            {challenge.title}
+                          </span>
+                          {rowSolved && (
+                            <Check
+                              className={`size-5 shrink-0 ${
+                                selected ? "text-[#16A34A]" : "text-[#86EFAC]"
+                              }`}
+                            />
+                          )}
+                        </div>
+
+                        <p
+                          className={`font-medium ${
+                            selected
+                              ? "text-base text-[#475569] sm:text-lg"
+                              : "text-sm text-white/90 drop-shadow-[0_1px_2px_rgba(30,32,60,0.5)] sm:text-base"
+                          }`}
+                        >
+                          {challenge.category}
+                        </p>
+
+                        {selected && (
+                          <p className="text-sm font-medium text-[#475569] sm:text-base">
+                            Author: {challenge.author}
+                          </p>
+                        )}
+
+                        <div className="mt-2 flex items-center gap-1.5">
+                          {[1, 2, 3, 4].map((pip) => (
+                            <span
+                              key={pip}
+                              style={{
+                                backgroundColor:
+                                  pip <= meta.pips
+                                    ? "#363A54"
+                                    : selected
+                                    ? "#CBD5E1"
+                                    : "rgba(255,255,255,0.28)",
+                              }}
+                              className={`${
+                                selected ? "size-4" : "size-3.5"
+                              } rotate-45 rounded-[3px]`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Bottom-right Tag Pills */}
+                      <div className="flex shrink-0 flex-wrap justify-end gap-1.5 self-end">
+                        {challenge.tags
+                          .slice(0, selected ? 2 : 1)
+                          .map((tag, i) => (
+                            <span
+                              key={tag}
+                              className={`rounded-md border px-3 py-1 text-xs font-bold ${
+                                selected
+                                  ? TAG_BADGE_COLORS[i % TAG_BADGE_COLORS.length]
+                                  : "border-white/30 bg-[#3B3E5B]/85 text-white"
+                              }`}
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                      </div>
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="rounded-2xl bg-[#4A4E6E]/60 p-8 text-center text-base font-semibold text-white/90 backdrop-blur-md">
+                  No challenges match your search or category filter.
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* RIGHT COLUMN: Homepage Phone Component (Desktop) */}
+        <section
+          data-animate="detail-panel"
+          className="hidden lg:block lg:w-[57%] lg:flex-none lg:h-screen lg:rotate-3 lg:mt-8 lg:-mr-6"
+        >
+          <Phone>{renderTabletContent()}</Phone>
+        </section>
+      </div>
+
+      {/* MOBILE DRAWER (< 1024px) */}
+      {mobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-[#2C2F47]/60 p-2.5 backdrop-blur-sm lg:hidden">
+          <div
+            ref={mobileDrawerRef}
+            className="flex h-full flex-col overflow-y-auto"
+          >
+            <div className="mb-2 flex items-center justify-between px-1">
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(false)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#2E3148] shadow-md"
+              >
+                <ArrowLeft className="size-4" />
+                Back to List
+              </button>
+            </div>
+            <div className="min-h-0 flex-1">
+              <Phone>{renderTabletContent()}</Phone>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <MiraiAIWidget
+        contextLabel={selectedChallenge.title}
+        contextCategory={selectedChallenge.category}
+        contextHint={selectedChallenge.aiHint}
+        openSignal={aiSignal}
+        pendingPrompt={aiPendingPrompt}
+      />
+    </div>
   );
 }

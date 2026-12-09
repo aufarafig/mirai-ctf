@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import TransitionLink from "@/components/transition/TransitionLink";
 
 
 const NavigationBar = () => {
@@ -51,7 +51,7 @@ const NavigationBar = () => {
             <div className="grid grid-cols-2 gap-3 sm:gap-4">
               
               {/* Menu 1: Courses */}
-              <Link href="/courses" className="relative flex h-32 flex-col justify-between overflow-hidden rounded-2xl bg-[#EAEAF1] p-3 shadow-lg transition-transform hover:scale-[1.02] group sm:h-36 sm:p-4">
+              <TransitionLink href="/courses" onClick={() => setIsMenuOpen(false)} className="relative flex h-32 flex-col justify-between overflow-hidden rounded-2xl bg-[#EAEAF1] p-3 shadow-lg transition-transform hover:scale-[1.02] group sm:h-36 sm:p-4">
                 <span className="absolute bottom-0 left-0 z-0 size-4 -translate-x-1/2 translate-y-1/2 scale-0 rounded-full bg-[#3C367A] transition-transform duration-1000 ease-out group-hover:scale-[70]" />
                 <span className="relative z-10 w-max bg-[#41405f] px-2.5 py-1 text-lg font-bold text-white sm:text-xl">COURSES</span>
                 <div className="relative z-10 flex items-end justify-end">
@@ -64,10 +64,10 @@ const NavigationBar = () => {
                     className="relative z-10 shrink-0 transition-[filter] duration-300 group-hover:brightness-0 group-hover:invert"
                   />
                 </div>
-              </Link>
+              </TransitionLink>
 
               {/* Menu 2: Challenges */}
-              <Link href="/challenges" className="relative flex h-32 flex-col justify-between overflow-hidden rounded-2xl bg-[#EAEAF1] p-3 shadow-lg transition-transform hover:scale-[1.02] group sm:h-36 sm:p-4">
+              <TransitionLink href="/challenges" onClick={() => setIsMenuOpen(false)} className="relative flex h-32 flex-col justify-between overflow-hidden rounded-2xl bg-[#EAEAF1] p-3 shadow-lg transition-transform hover:scale-[1.02] group sm:h-36 sm:p-4">
                 <span className="absolute bottom-0 left-0 z-0 size-4 -translate-x-1/2 translate-y-1/2 scale-0 rounded-full bg-[#3C367A] transition-transform duration-1000 ease-out group-hover:scale-[70]" />
                 <span className="relative z-10 w-max bg-[#41405f] px-2.5 py-1 text-lg font-bold text-white sm:text-xl">CHALLENGES</span>
                 <div className="relative z-10 flex items-end justify-end">
@@ -80,10 +80,10 @@ const NavigationBar = () => {
                     className="relative z-10 shrink-0 transition-[filter] duration-900 group-hover:brightness-0 group-hover:invert"
                   />
                 </div>
-              </Link>
+              </TransitionLink>
 
               {/* Menu 3: Scoreboard */}
-              <Link href="/scoreboard" className="relative flex h-32 flex-col justify-between overflow-hidden rounded-2xl bg-[#EAEAF1] p-3 shadow-lg transition-transform hover:scale-[1.02] group sm:h-36 sm:p-4">
+              <TransitionLink href="/scoreboard" onClick={() => setIsMenuOpen(false)} className="relative flex h-32 flex-col justify-between overflow-hidden rounded-2xl bg-[#EAEAF1] p-3 shadow-lg transition-transform hover:scale-[1.02] group sm:h-36 sm:p-4">
                 <span className="absolute bottom-0 left-0 z-0 size-4 -translate-x-1/2 translate-y-1/2 scale-0 rounded-full bg-[#3C367A] transition-transform duration-1000 ease-out group-hover:scale-[70]" />
                 <span className="relative z-10 w-max bg-[#41405f] px-2.5 py-1 text-lg font-bold text-white sm:text-xl">SCOREBOARD</span>
                 <div className="relative z-10 flex items-end justify-end">
@@ -96,10 +96,10 @@ const NavigationBar = () => {
                     className="relative z-10 shrink-0 transition-[filter] duration-300 group-hover:brightness-0 group-hover:invert"
                   />
                 </div>
-              </Link>
+              </TransitionLink>
 
               {/* Menu 4: Home */}
-              <Link href="/" onClick={() => setIsMenuOpen(false)} className="relative flex h-32 flex-col justify-between overflow-hidden rounded-2xl bg-[#EAEAF1] p-3 shadow-lg transition-transform hover:scale-[1.02] group sm:h-36 sm:p-4">
+              <TransitionLink href="/" onClick={() => setIsMenuOpen(false)} className="relative flex h-32 flex-col justify-between overflow-hidden rounded-2xl bg-[#EAEAF1] p-3 shadow-lg transition-transform hover:scale-[1.02] group sm:h-36 sm:p-4">
                 <span className="absolute bottom-0 left-0 z-0 size-4 -translate-x-1/2 translate-y-1/2 scale-0 rounded-full bg-[#52527C] transition-transform duration-1000 ease-out group-hover:scale-[70]" />
                 <span className="relative z-10 w-max bg-[#41405f] px-2.5 py-1 text-lg font-bold text-white sm:text-xl">HOME</span>
                 <div className="relative z-10 flex items-end justify-end">
@@ -112,7 +112,7 @@ const NavigationBar = () => {
                     className="relative z-10 shrink-0 brightness-0 invert"
                   />
                 </div>
-              </Link>
+              </TransitionLink>
             </div>
           </div>
         </div>

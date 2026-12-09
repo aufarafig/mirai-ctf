@@ -1,7 +1,5 @@
-const Register = () => {
-    return(
-        <div>p</div>
-    )
-}
+import AuthView from "../../components/sekai/AuthView";
 
-export default Register;
+export default function AuthRegisterPage() {
+  return <AuthView initialTab="register" />;
+}

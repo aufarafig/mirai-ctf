@@ -5,7 +5,7 @@ import Image from "next/image";
 import NavigationBar from "./components/BurgerNavigation";
 import Phone from "./components/phone";
 import MenuNavigationCard, { CardProps } from "./components/MenuNavigationCard";
-import Link from "next/link";
+import TransitionLink from "@/components/transition/TransitionLink";
 
 export default function Home() {
   const menuData: CardProps[] = [
@@ -43,20 +43,21 @@ export default function Home() {
   ]
 
   return (
-    <div className="w-screen h-screen overflow-hidden flex flex-wrap pt-4 px-1 lg:px-5 justify-between">
+    <div className="w-screen h-screen overflow-hidden flex flex-wrap pt-4 px-1 lg:px-5 justify-between max-md:h-auto max-md:min-h-screen max-md:overflow-y-auto max-md:px-3 max-md:pb-8">
       <NavigationBar/>
-      <div className="w-full lg:w-[45%] mb-4 flex justify-center items-center">
+      <div data-animate="home-logo" className="w-full lg:w-[45%] mb-4 flex justify-center items-center max-md:pt-14 max-md:mb-2 max-md:px-8">
         <Image 
           src="/images/logo.png"
           alt="logo"
           width={600}
           height={300}
+          className="max-md:w-[240px] max-md:h-auto"
         />
       </div>
-      <div className="w-full h-screen lg:rotate-3 lg:w-[53%] lg:mt-4">
+      <div data-animate="home-panel" className="w-full h-screen lg:rotate-3 lg:w-[53%] lg:mt-4 max-md:h-auto">
         <Phone>
-          <h1 className="absolute right-0 mr-8 top-15 text-6xl lg:text-[8rem] font-extrabold tracking-tighter text-transparent [-webkit-text-stroke:1.5px_rgba(0,0,0,0.15)]">MIRAI</h1>
-          <div className="mt-15 lg:mb-15 flex flex-col gap-4">
+          <h1 className="absolute right-0 mr-8 top-15 text-6xl lg:text-[8rem] font-extrabold tracking-tighter text-transparent [-webkit-text-stroke:1.5px_rgba(0,0,0,0.15)] max-md:text-5xl max-md:top-6 max-md:mr-4">MIRAI</h1>
+          <div className="mt-15 lg:mb-15 flex flex-col gap-4 max-md:mt-8 max-md:gap-3">
             <div className="flex gap-2">
               <Image
                 src="/icons/signal_animation.gif"
@@ -79,9 +80,9 @@ export default function Home() {
                   href={item.href}
                 />
              ))}
-             <div className="flex flex-row w-full gap-2 h-[13vh]">
-              <Link href="/info"
-                className="flex items-center gap-3 px-4 w-full h-full bg-[#D6D6E4] border-2 border-[#47476A] rounded-xl transition-transform ease-in-out duration-300 hover:scale-[1.02]"
+             <div className="flex flex-row w-full gap-2 h-[13vh] max-md:flex-col max-md:h-auto">
+              <TransitionLink href="/info"
+                className="flex items-center gap-3 px-4 w-full h-full bg-[#D6D6E4] border-2 border-[#47476A] rounded-xl transition-transform ease-in-out duration-300 hover:scale-[1.02] max-md:py-3"
               >
               <Image
                 src="/icons/rules-icon.svg"
@@ -94,9 +95,9 @@ export default function Home() {
                 <h2 className="text-[#47476A] font-bold text-xl">RULES & INFO</h2>
                 <p className="text-[#7E7E9A] font-semibold text-sm">ATURAN & INFO</p>
               </div>
-              </Link>
-              <Link href="/Auth/login"
-                className="flex gap-2 items-center px-4 w-full h-full bg-[#D6D6E4] border-2 border-[#47476A] rounded-xl transition-transform ease-in-out duration-300 hover:scale-[1.02]"
+              </TransitionLink>
+              <TransitionLink href="/Auth/login"
+                className="flex gap-2 items-center px-4 w-full h-full bg-[#D6D6E4] border-2 border-[#47476A] rounded-xl transition-transform ease-in-out duration-300 hover:scale-[1.02] max-md:py-3"
               >
               <Image
                 src="/icons/setting-icon.svg"
@@ -108,7 +109,7 @@ export default function Home() {
                 <h2 className="text-[#47476A] font-bold text-xl">USER SETTING</h2>
                 <p className="text-[#7E7E9A] font-semibold text-sm">PENGATURAN PENGGUNA</p>
               </div>
-              </Link>
+              </TransitionLink>
              </div>
           </div>
         </Phone>

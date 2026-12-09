@@ -1,7 +1,5 @@
-const Login = () => {
-    return(
-        <div>p</div>
-    )
-}
+import AuthView from "../../components/sekai/AuthView";
 
-export default Login;
+export default function AuthLoginPage() {
+  return <AuthView initialTab="login" />;
+}

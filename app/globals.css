@@ -3,6 +3,13 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --sekai-cyan: #47C4EE;
+  --sekai-pink: #F25F8B;
+  --sekai-mint: #34D399;
+  --sekai-violet: #6366F1;
+  --sekai-bezel: #4A4E6E;
+  --sekai-screen: #5F6489;
+  --sekai-card: rgba(54, 58, 84, 0.65);
 }
 
 @theme inline {
@@ -23,4 +30,41 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+.sekai-font {
+  font-family: var(--font-jakarta), var(--font-geist-sans), sans-serif;
+}
+
+.sekai-display {
+  font-family: var(--font-montserrat), var(--font-jakarta), sans-serif;
+}
+
+.sekai-glass {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.sekai-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+.sekai-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.sekai-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sekai-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 9999px;
+}
+
+.sekai-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(71, 196, 238, 0.6);
 }
